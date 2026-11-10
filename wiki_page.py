@@ -315,3 +315,11 @@ class WikiPage:
             selection = self.view.sel()
             selection.clear()
             selection.add(region)
+
+
+def plugin_loaded():
+    """Sublime reloads this file on its own; modules that imported WikiPage would keep the old class, so rebind it."""
+    import sys
+    for module in list(sys.modules.values()):
+        if getattr(module, "WikiPage", WikiPage) is not WikiPage and module.__name__.startswith(__package__ or "MarkdownEditing"):
+            module.WikiPage = WikiPage
