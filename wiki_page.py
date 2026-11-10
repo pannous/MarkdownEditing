@@ -18,6 +18,7 @@ def current_dir_of(view):
 
 
 WORD_SEPARATORS = " -_"
+POSITION_SUFFIX = re.compile(r":\d+(?::\d+)?$")
 
 
 def escape_pagename(name):
@@ -31,6 +32,25 @@ def slugify(name):
     return name.replace(" ", "-")
 
 
+def split_position(pagename):
+    """'x.warp:44:3' -> ('x.warp', ':44:3'): the line and column to open the file at."""
+    match = POSITION_SUFFIX.search(pagename)
+    return (pagename[:match.start()], match.group()) if match else (pagename, "")
+
+
+def path_in_ancestors(start_dir, relative_path):
+    """A path as written from start_dir or any folder above it, e.g. a project-root path in notes/x.md."""
+    directory = start_dir
+    while True:
+        candidate = os.path.join(directory, relative_path)
+        if os.path.isfile(candidate):
+            return candidate
+        parent = os.path.dirname(directory)
+        if parent == directory:
+            return None
+        directory = parent
+
+
 def search_dirs_for(current_dir):
     dirs = [current_dir, os.path.join(current_dir, "auto")]
     dirs.extend(d for d in FALLBACK_SEARCH_DIRS if os.path.isdir(d) and d != current_dir)
@@ -38,6 +58,8 @@ def search_dirs_for(current_dir):
 
 
 class WikiPage:
+    position = ""  # ':44' or ':44:3' when the reference names a line
+
     def __init__(self, view):
         self.view = view
 
@@ -67,12 +89,17 @@ class WikiPage:
             return []
         if not pagename:
             return
+        pagename, self.position = split_position(pagename)
         self.file_list = self.find_files_with_name(pagename)
 
         if len(self.file_list) > 1:
             self.view.window().show_quick_panel(self.file_list, self.open_selected_file)
         elif len(self.file_list) == 1:
             self.open_selected_file(0)
+        elif self.position:
+            message = "No file %s found from %s upwards" % (pagename, current_dir_of(self.view))
+            print(message)
+            self.view.window().status_message(message)
         else:
             self.open_new_file(pagename)
 
@@ -93,6 +120,10 @@ class WikiPage:
         # match the basename against filenames, then require the containing
         # directory to end with the given subdirectory so the right file wins.
         subdir, basename = os.path.split(pagename)
+        if subdir:
+            exact = path_in_ancestors(self.current_dir, pagename)
+            if exact:
+                return [[self.extract_pagename(exact), exact]]
 
         # A name with its own extension, e.g. "uniscript.wasp", may be an existing file as-is.
         if basename.endswith(markdown_extension):
@@ -193,8 +224,11 @@ class WikiPage:
         if selected_index != -1:
             _, file = self.file_list[selected_index]
             
-            print("Opening file '%s'" % (file))
-            self.view.window().open_file(file)
+            print("Opening file '%s%s'" % (file, self.position))
+            if self.position:
+                self.view.window().open_file(file + self.position, sublime.ENCODED_POSITION)
+            else:
+                self.view.window().open_file(file)
 
 # abc[[ok]]def
     def extract_pagename(self, filename):

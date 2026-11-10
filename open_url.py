@@ -23,6 +23,8 @@ TERMINATORS = set(string.whitespace + string.punctuation) - set(KEEP_CHARS)
 # so query strings (?id=1&x=2) and fragments (#top) stay attached.
 URL_PATTERN = re.compile(r"https?://[^\s<>\"'`\[\]{}|\\^]+")
 SENTENCE_PUNCTUATION = ".,;:!?"
+# A file reference with a line (and column), e.g. test/numbers/x.pairs.warp:44 or a.py:12:3
+FILE_POSITION_PATTERN = re.compile(r"[^\s:|`'\"()\[\]<>,;]+:\d+(?::\d+)?")
 
 
 def trim_url(url):
@@ -32,12 +34,16 @@ def trim_url(url):
     return url
 
 
-def url_at(line, column):
-    for match in URL_PATTERN.finditer(line):
-        url = trim_url(match.group())
-        if match.start() <= column <= match.start() + len(url):
-            return url
+def match_at(pattern, line, column, trim=lambda text: text):
+    for match in pattern.finditer(line):
+        text = trim(match.group())
+        if match.start() <= column <= match.start() + len(text):
+            return text
     return None
+
+
+def url_at(line, column):
+    return match_at(URL_PATTERN, line, column, trim_url)
 
 
 class OpenUrlCommand(sublime_plugin.TextCommand):
@@ -65,8 +71,10 @@ class OpenUrlCommand(sublime_plugin.TextCommand):
             webbrowser.open_new_tab(url)
             return
 
-        start, end = self.expand(s.a, s.b, TERMINATORS)
-        page_name = self.view.substr(sublime.Region(start, end))
+        page_name = match_at(FILE_POSITION_PATTERN, self.view.substr(line), s.a - line.a)
+        if not page_name:
+            start, end = self.expand(s.a, s.b, TERMINATORS)
+            page_name = self.view.substr(sublime.Region(start, end))
         print("file? " + page_name)
         WikiPage(self.view).select_page(page_name)
             
