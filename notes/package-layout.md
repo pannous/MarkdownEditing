@@ -16,3 +16,4 @@
 - Probes: `python3 probes/test_*.py` (stub `sublime`, run outside ST).
 
 - plugin.py deletes all MarkdownEditing.* modules from sys.modules on reload, so root-level commands (open_url, open_page, make_wiki_bold) are invisible there; reach live command code via sublime_plugin.all_command_classes. Live-Sublime probing: a temporary root .py with plugin_loaded + a hidden output panel (insert text via a TextCommand).
+- Live probes must not patch shared classes (WikiPage): restoring by `del` removed the real method and broke all link following until wiki_page.py was reloaded. Patch an instance or a subclass instead.
