@@ -324,8 +324,12 @@ class WikiPage:
 
 
 def plugin_loaded():
-    """Sublime reloads this file on its own; modules that imported WikiPage would keep the old class, so rebind it."""
-    import sys
-    for module in list(sys.modules.values()):
-        if getattr(module, "WikiPage", WikiPage) is not WikiPage and module.__name__.startswith(__package__ or "MarkdownEditing"):
-            module.WikiPage = WikiPage
+    """Sublime reloads this file on its own; commands that imported WikiPage would keep the old class, so rebind it.
+    Found through the loaded commands, not sys.modules: plugin.py drops this package's modules from sys.modules on reload."""
+    import sublime_plugin
+    package = __package__ or "MarkdownEditing"
+    for group in sublime_plugin.all_command_classes:
+        for command in group:
+            names = getattr(command.run, "__globals__", {})
+            if names.get("WikiPage", WikiPage) is not WikiPage and command.__module__.startswith(package):
+                names["WikiPage"] = WikiPage
