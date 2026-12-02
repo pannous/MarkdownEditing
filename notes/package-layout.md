@@ -14,3 +14,5 @@
 - Other markdown packages: MarkdownLink, MarkdownPreview are in ignored_packages;
   MarkdownLivePreview and Markdown HTML Preview are previewers only (no syntax/wiki overlap).
 - Probes: `python3 probes/test_*.py` (stub `sublime`, run outside ST).
+
+- plugin.py deletes all MarkdownEditing.* modules from sys.modules on reload, so root-level commands (open_url, open_page, make_wiki_bold) are invisible there; reach live command code via sublime_plugin.all_command_classes. Live-Sublime probing: a temporary root .py with plugin_loaded + a hidden output panel (insert text via a TextCommand).
