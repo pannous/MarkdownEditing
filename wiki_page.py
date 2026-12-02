@@ -19,6 +19,7 @@ def current_dir_of(view):
 
 WORD_SEPARATORS = " -_"
 POSITION_SUFFIX = re.compile(r":\d+(?::\d+)?$")
+LIST_BULLETS = "•◦▪‣·*"
 
 
 def escape_pagename(name):
@@ -30,6 +31,11 @@ def escape_pagename(name):
 def slugify(name):
     """Filename spelling for a new page: spaces become dashes."""
     return name.replace(" ", "-")
+
+
+def drop_bullet(pagename):
+    """'• guard' -> 'guard': a list bullet in front of the clicked word is not part of the page name."""
+    return pagename.strip().lstrip(LIST_BULLETS).strip()
 
 
 def split_position(pagename):
@@ -89,7 +95,7 @@ class WikiPage:
             return []
         if not pagename:
             return
-        pagename, self.position = split_position(pagename)
+        pagename, self.position = split_position(drop_bullet(pagename))
         self.file_list = self.find_files_with_name(pagename)
 
         if len(self.file_list) > 1:

@@ -23,6 +23,12 @@ class FakeView:
     def settings(self):
         return types.SimpleNamespace(get=lambda key, default=None: default)
 
+    def window(self):
+        return self
+
+    def open_file(self, path, *flags):
+        self.opened = path
+
 
 class WikiPageResolutionTest(unittest.TestCase):
     def resolve(self, current_file, pagename):
@@ -44,6 +50,11 @@ class WikiPageResolutionTest(unittest.TestCase):
     def test_existing_file_with_own_extension_is_used_as_is(self):
         hits = self.resolve(os.path.join(FIXTURES_DIR, "index.md"), "uniscript.wasp")
         self.assertEqual(hits, [os.path.join(FIXTURES_DIR, "uniscript.wasp")])
+
+    def test_bullet_before_link_is_dropped(self):
+        view = FakeView(os.path.join(FIXTURES_DIR, "index.md"))
+        WikiPage(view).select_page("• guard")
+        self.assertEqual(view.opened, os.path.join(FIXTURES_DIR, "guard.md"))
 
     def test_new_page_name_uses_dashes_for_spaces(self):
         self.assertEqual(slugify("amun ra"), "amun-ra")
